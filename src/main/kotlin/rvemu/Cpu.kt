@@ -105,26 +105,51 @@ class Cpu(val memory: Memory, var pc: Long) {
                 }
             }
             0x33 -> {
-                when (funct3) {
-                    0 -> when (funct7) { 0 -> result = a + b; 32 -> result = a - b; else -> illegal() }
-                    1 -> { if (funct7 != 0) illegal(); result = a shl (b.toInt() and 63) }
-                    2 -> { if (funct7 != 0) illegal(); result = bit(a < b) }
-                    3 -> { if (funct7 != 0) illegal(); result = bit(java.lang.Long.compareUnsigned(a, b) < 0) }
-                    4 -> { if (funct7 != 0) illegal(); result = a xor b }
-                    5 -> when (funct7) { 0 -> result = a ushr (b.toInt() and 63); 32 -> result = a shr (b.toInt() and 63); else -> illegal() }
-                    6 -> { if (funct7 != 0) illegal(); result = a or b }
-                    7 -> { if (funct7 != 0) illegal(); result = a and b }
-                    else -> illegal()
+                if (funct7 == 1) {
+                    when (funct3) {
+                        0 -> result = a * b
+                        1 -> result = Math.multiplyHigh(a, b)
+                        2 -> result = Math.multiplyHigh(a, b) + if (b < 0) a else 0
+                        3 -> result = Math.multiplyHigh(a, b) + (if (a < 0) b else 0) + (if (b < 0) a else 0)
+                        4 -> result = if (b == 0L) -1 else if (a == Long.MIN_VALUE && b == -1L) a else a / b
+                        5 -> result = if (b == 0L) -1 else java.lang.Long.divideUnsigned(a, b)
+                        6 -> result = if (b == 0L) a else if (a == Long.MIN_VALUE && b == -1L) 0 else a % b
+                        7 -> result = if (b == 0L) a else java.lang.Long.remainderUnsigned(a, b)
+                        else -> illegal()
+                    }
+                } else {
+                    when (funct3) {
+                        0 -> when (funct7) { 0 -> result = a + b; 32 -> result = a - b; else -> illegal() }
+                        1 -> { if (funct7 != 0) illegal(); result = a shl (b.toInt() and 63) }
+                        2 -> { if (funct7 != 0) illegal(); result = bit(a < b) }
+                        3 -> { if (funct7 != 0) illegal(); result = bit(java.lang.Long.compareUnsigned(a, b) < 0) }
+                        4 -> { if (funct7 != 0) illegal(); result = a xor b }
+                        5 -> when (funct7) { 0 -> result = a ushr (b.toInt() and 63); 32 -> result = a shr (b.toInt() and 63); else -> illegal() }
+                        6 -> { if (funct7 != 0) illegal(); result = a or b }
+                        7 -> { if (funct7 != 0) illegal(); result = a and b }
+                        else -> illegal()
+                    }
                 }
             }
             0x3b -> {
                 val left = a.toInt()
                 val right = b.toInt()
-                when (funct3) {
-                    0 -> when (funct7) { 0 -> result = (left + right).toLong(); 32 -> result = (left - right).toLong(); else -> illegal() }
-                    1 -> { if (funct7 != 0) illegal(); result = (left shl (right and 31)).toLong() }
-                    5 -> when (funct7) { 0 -> result = (left ushr (right and 31)).toLong(); 32 -> result = (left shr (right and 31)).toLong(); else -> illegal() }
-                    else -> illegal()
+                if (funct7 == 1) {
+                    when (funct3) {
+                        0 -> result = (left * right).toLong()
+                        4 -> result = (if (right == 0) -1 else if (left == Int.MIN_VALUE && right == -1) left else left / right).toLong()
+                        5 -> result = (if (right == 0) -1 else Integer.divideUnsigned(left, right)).toLong()
+                        6 -> result = (if (right == 0) left else if (left == Int.MIN_VALUE && right == -1) 0 else left % right).toLong()
+                        7 -> result = (if (right == 0) left else Integer.remainderUnsigned(left, right)).toLong()
+                        else -> illegal()
+                    }
+                } else {
+                    when (funct3) {
+                        0 -> when (funct7) { 0 -> result = (left + right).toLong(); 32 -> result = (left - right).toLong(); else -> illegal() }
+                        1 -> { if (funct7 != 0) illegal(); result = (left shl (right and 31)).toLong() }
+                        5 -> when (funct7) { 0 -> result = (left ushr (right and 31)).toLong(); 32 -> result = (left shr (right and 31)).toLong(); else -> illegal() }
+                        else -> illegal()
+                    }
                 }
             }
             else -> illegal()

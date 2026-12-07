@@ -1,5 +1,7 @@
 package rvemu
 
+import java.math.BigInteger
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -50,6 +52,41 @@ class CpuTest {
     @Test
     fun `w ops sign extend`() {
         assertEquals(Int.MIN_VALUE.toLong(), execute(r(0, 0, 0x3b), Int.MAX_VALUE.toLong(), 1))
+        assertEquals(-1L, execute(r(1, 5, 0x3b), 0xffffffffL, 1))
+        assertEquals(-1L, execute(r(1, 7, 0x3b), 0xffffffffL, 0))
+        assertEquals(-2L, execute(r(1, 0, 0x3b), 0xffffffffL, 2))
+    }
+
+    @Test
+    fun `div by zero and overflow`() {
+        for (funct3 in listOf(4, 5)) {
+            assertEquals(-1L, execute(r(1, funct3), 123, 0))
+            assertEquals(-1L, execute(r(1, funct3, 0x3b), 123, 0))
+        }
+        for (funct3 in listOf(6, 7)) {
+            assertEquals(-123L, execute(r(1, funct3), -123, 0))
+            assertEquals(-123L, execute(r(1, funct3, 0x3b), -123, 0))
+        }
+        assertEquals(Long.MIN_VALUE, execute(r(1, 4), Long.MIN_VALUE, -1))
+        assertEquals(0L, execute(r(1, 6), Long.MIN_VALUE, -1))
+        assertEquals(Int.MIN_VALUE.toLong(), execute(r(1, 4, 0x3b), Int.MIN_VALUE.toLong(), -1))
+        assertEquals(0L, execute(r(1, 6, 0x3b), Int.MIN_VALUE.toLong(), -1))
+        assertEquals(Long.MAX_VALUE, execute(r(1, 5), -1, 2))
+        assertEquals(1L, execute(r(1, 7), -1, 2))
+    }
+
+    @Test
+    fun `mulh against BigInteger`() {
+        val random = Random(35)
+        val values = listOf(0L, 1L, -1L, Long.MIN_VALUE, Long.MAX_VALUE) + List(40) { random.nextLong() }
+        val modulus = BigInteger.ONE.shiftLeft(64)
+        fun big(value: Long, unsigned: Boolean): BigInteger = BigInteger.valueOf(value).let {
+            if (unsigned && value < 0) it + modulus else it
+        }
+        for (a in values) for (b in values) for (funct3 in 1..3) {
+            val expected = big(a, funct3 == 3).multiply(big(b, funct3 >= 2)).shiftRight(64).toLong()
+            assertEquals(expected, execute(r(1, funct3), a, b), "funct3=$funct3 a=$a b=$b")
+        }
     }
 
     @Test
@@ -93,7 +130,7 @@ class CpuTest {
 
     @Test
     fun `illegal instructions`() {
-        val instructions = listOf(0, r(2, 0), r(32, 1),
+        val instructions = listOf(0, r(2, 0), r(32, 1), r(1, 1, 0x3b),
             (1 shl 26) or (1 shl 12) or 0x13,
             (1 shl 25) or (1 shl 12) or 0x1b,
             (1 shl 12) or 0x67)
