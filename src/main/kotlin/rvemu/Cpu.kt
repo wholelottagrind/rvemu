@@ -20,9 +20,60 @@ class Cpu(val memory: Memory, var pc: Long) {
         var next = address + 4
         var result: Long? = null
         fun illegal(): Nothing = throw EmulationException("illegal instruction 0x${instruction.toUInt().toString(16)} at ${hex(address)}")
+        fun target(value: Long): Long {
+            if (value and 3L != 0L) throw EmulationException("misaligned branch target: ${hex(value)}")
+            return value
+        }
         when (opcode) {
             0x37 -> result = (instruction and -4096).toLong()
             0x17 -> result = address + (instruction and -4096).toLong()
+            0x6f -> {
+                val offset = signExtend(((instruction ushr 31) shl 20) or ((instruction ushr 12 and 255) shl 12) or
+                    ((instruction ushr 20 and 1) shl 11) or ((instruction ushr 21 and 1023) shl 1), 21)
+                next = target(address + offset); result = address + 4
+            }
+            0x67 -> {
+                if (funct3 != 0) illegal()
+                next = target((a + immediate) and -2L); result = address + 4
+            }
+            0x63 -> {
+                val offset = signExtend(((instruction ushr 31) shl 12) or ((instruction ushr 7 and 1) shl 11) or
+                    ((instruction ushr 25 and 63) shl 5) or ((instruction ushr 8 and 15) shl 1), 13)
+                val taken = when (funct3) {
+                    0 -> a == b
+                    1 -> a != b
+                    4 -> a < b
+                    5 -> a >= b
+                    6 -> java.lang.Long.compareUnsigned(a, b) < 0
+                    7 -> java.lang.Long.compareUnsigned(a, b) >= 0
+                    else -> illegal()
+                }
+                if (taken) next = target(address + offset)
+            }
+            0x03 -> {
+                val location = a + immediate
+                when (funct3) {
+                    0 -> result = memory.read8(location).toByte().toLong()
+                    1 -> result = memory.read16(location).toShort().toLong()
+                    2 -> result = memory.read32(location).toLong()
+                    3 -> result = memory.read64(location)
+                    4 -> result = memory.read8(location).toLong()
+                    5 -> result = memory.read16(location).toLong()
+                    6 -> result = memory.read32(location).toLong() and 0xffffffffL
+                    else -> illegal()
+                }
+            }
+            0x23 -> {
+                val offset = signExtend((instruction ushr 25 shl 5) or (instruction ushr 7 and 31), 12)
+                val location = a + offset
+                when (funct3) {
+                    0 -> memory.write8(location, b.toInt())
+                    1 -> memory.write16(location, b.toInt())
+                    2 -> memory.write32(location, b.toInt())
+                    3 -> memory.write64(location, b)
+                    else -> illegal()
+                }
+            }
             0x13 -> {
                 val shift = rs2 or ((funct7 and 1) shl 5)
                 when (funct3) {
@@ -83,6 +134,7 @@ class Cpu(val memory: Memory, var pc: Long) {
         pc = next
     }
 
+    private fun signExtend(value: Int, bits: Int): Long = ((value shl (32 - bits)) shr (32 - bits)).toLong()
     private fun bit(value: Boolean): Long = if (value) 1 else 0
     private fun hex(value: Long): String = "0x${value.toULong().toString(16)}"
 }
