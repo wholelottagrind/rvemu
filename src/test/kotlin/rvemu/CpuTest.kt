@@ -7,11 +7,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class CpuTest {
-    private fun cpu(instruction: Int): Cpu {
+    private fun cpu(instruction: Int, callback: (Cpu) -> Unit = {}): Cpu {
         val memory = Memory()
         memory.map(0x1000, 4096)
         memory.write32(0x1000, instruction)
-        return Cpu(memory, 0x1000)
+        return Cpu(memory, 0x1000, callback)
     }
 
     private fun r(funct7: Int, funct3: Int, opcode: Int = 0x33, rd: Int = 3, rs1: Int = 1, rs2: Int = 2): Int =
@@ -31,6 +31,14 @@ class CpuTest {
         machine.step()
         assertEquals(0L, machine.registers[0])
         assertEquals(0x1004L, machine.pc)
+    }
+
+    @Test
+    fun `ecall result and x0`() {
+        val machine = cpu(0x73) { it.registers[10] = -38; it.registers[0] = 7 }
+        machine.step()
+        assertEquals(-38L, machine.registers[10])
+        assertEquals(0L, machine.registers[0])
     }
 
     @Test
@@ -133,9 +141,23 @@ class CpuTest {
         val instructions = listOf(0, r(2, 0), r(32, 1), r(1, 1, 0x3b),
             (1 shl 26) or (1 shl 12) or 0x13,
             (1 shl 25) or (1 shl 12) or 0x1b,
-            (1 shl 12) or 0x67)
+            (1 shl 12) or 0x67, (4 shl 12) or 0x73, 0x00100073)
         for (instruction in instructions) {
             assertFailsWith<EmulationException>("instruction=${instruction.toUInt().toString(16)}") { cpu(instruction).step() }
         }
+    }
+
+    @Test
+    fun `csr ops and mret`() {
+        val machine = cpu((0x341 shl 20) or (1 shl 15) or (1 shl 12) or (3 shl 7) or 0x73)
+        machine.registers[1] = 0x1200
+        machine.step()
+        assertEquals(0L, machine.registers[3])
+        machine.memory.write32(0x1004, (0x341 shl 20) or (2 shl 12) or (3 shl 7) or 0x73)
+        machine.step()
+        assertEquals(0x1200L, machine.registers[3])
+        machine.memory.write32(0x1008, 0x30200073)
+        machine.step()
+        assertEquals(0x1200L, machine.pc)
     }
 }

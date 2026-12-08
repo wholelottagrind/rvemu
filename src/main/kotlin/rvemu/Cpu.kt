@@ -1,7 +1,8 @@
 package rvemu
 
-class Cpu(val memory: Memory, var pc: Long) {
+class Cpu(val memory: Memory, var pc: Long, val ecall: (Cpu) -> Unit) {
     val registers = LongArray(32)
+    private val csrs = LongArray(4096)
 
     fun step() {
         registers[0] = 0
@@ -150,6 +151,31 @@ class Cpu(val memory: Memory, var pc: Long) {
                         5 -> when (funct7) { 0 -> result = (left ushr (right and 31)).toLong(); 32 -> result = (left shr (right and 31)).toLong(); else -> illegal() }
                         else -> illegal()
                     }
+                }
+            }
+            0x0f -> {
+                if (funct3 > 1) illegal()
+            }
+            0x73 -> {
+                if (funct3 == 0) {
+                    when (instruction) {
+                        0x00000073 -> ecall(this)
+                        0x00100073 -> throw EmulationException("breakpoint at ${hex(address)}")
+                        0x30200073 -> next = target(csrs[0x341])
+                        else -> illegal()
+                    }
+                } else {
+                    if (funct3 == 4) illegal()
+                    val csr = instruction ushr 20
+                    val old = csrs[csr]
+                    val operand = if (funct3 and 4 != 0) rs1.toLong() else a
+                    when (funct3 and 3) {
+                        1 -> csrs[csr] = operand
+                        2 -> if (rs1 != 0) csrs[csr] = old or operand
+                        3 -> if (rs1 != 0) csrs[csr] = old and operand.inv()
+                        else -> illegal()
+                    }
+                    result = old
                 }
             }
             else -> illegal()
