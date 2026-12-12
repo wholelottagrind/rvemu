@@ -31,6 +31,7 @@ fun executeElf(
     stderr: OutputStream = System.err,
     maxSteps: Long = 50_000_000,
     trace: ((TraceEntry) -> Unit)? = null,
+    beforeStep: ((Cpu, Long) -> Unit)? = null,
 ): RunResult {
     require(maxSteps > 0) { "instruction limit must be positive" }
     val memory = Memory()
@@ -43,6 +44,7 @@ fun executeElf(
             if (steps >= maxSteps) {
                 throw EmulationException("instruction limit ($maxSteps) reached at pc=0x${cpu.pc.toULong().toString(16)}")
             }
+            beforeStep?.invoke(cpu, steps)
             val pc = cpu.pc
             val before = if (trace != null) cpu.registers.copyOf() else null
             val instruction = if (trace != null) memory.fetch32(pc) else 0

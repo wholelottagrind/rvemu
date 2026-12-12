@@ -13,6 +13,15 @@
 ./gradlew installDist # build/install/rvemu/bin/rvemu
 ```
 
+## Запуск
+
+```sh
+build/install/rvemu/bin/rvemu testdata/programs/hello.elf
+build/install/rvemu/bin/rvemu --trace testdata/programs/fib.elf
+```
+
+`--trace` печатает каждую инструкцию и изменённые регистры в stderr, `--trace-file` пишет трассу в файл, `--max-steps` останавливает программу после заданного числа инструкций (по умолчанию 50 млн), `--compare-qemu` сравнивает регистры с логом QEMU. Код завершения программы передаётся оболочке.
+
 ## Тестовые данные
 
 В `testdata/` лежат заранее собранные тестовые программы и эталонный вывод QEMU, поэтому для тестов кросс-компилятор не нужен. Пересобрать их можно одной командой (нужен Docker или OrbStack):
