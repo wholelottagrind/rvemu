@@ -1,10 +1,12 @@
 package rvemu
 
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class ElfLoaderTest {
     private fun image(): ByteArray = ByteArray(0x104).also {
@@ -55,6 +57,31 @@ class ElfLoaderTest {
         )
         malformed.forEachIndexed { i, elf ->
             assertFailsWith<EmulationException>("case $i") { ElfLoader.load(elf, Memory(), listOf("test")) }
+        }
+    }
+
+    @Test
+    fun `loads all testdata elfs`() {
+        val files = File("testdata").walkTopDown().filter { it.extension == "elf" }.toList()
+        assertTrue(files.size >= 69)
+        files.forEach { file ->
+            val memory = Memory()
+            val loaded = ElfLoader.load(file.readBytes(), memory, listOf(file.name))
+            memory.fetch32(loaded.entry)
+        }
+    }
+
+    @Test
+    fun `float abi flags allowed, other flags rejected`() {
+        for (flags in listOf(0, 2, 4, 6)) {
+            val elf = image().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(48, flags) }
+            val memory = Memory()
+            val loaded = ElfLoader.load(elf, memory, emptyList())
+            assertEquals(0x13, memory.fetch32(loaded.entry))
+        }
+        for (flags in listOf(1, 8, 16, 32, 64, 0x1000000)) {
+            val elf = image().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(48, flags) }
+            assertFailsWith<EmulationException>("flags=$flags") { ElfLoader.load(elf, Memory(), emptyList()) }
         }
     }
 

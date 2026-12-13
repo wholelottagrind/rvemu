@@ -18,7 +18,8 @@ object ElfLoader {
         if (elf[4].toInt() != 2 || elf[5].toInt() != 1 || elf[6].toInt() != 1) invalid("expected ELF64 little-endian version 1")
         if (header.getShort(16).toInt() != 2) invalid("expected a static executable (ET_EXEC)")
         if (header.getShort(18).toInt() != 243 || header.getInt(20) != 1) invalid("expected RISC-V ELF version 1")
-        if (header.getInt(48) != 0) invalid("unsupported ISA flags, expected RV64IM soft-float")
+        // riscv-tests set the double-float ABI flag even though they only use integer registers.
+        if (header.getInt(48) and 0x6.inv() != 0) invalid("unsupported ISA flags, expected RV64IM without compressed instructions")
         if (header.getShort(52).toInt() != 64) invalid("invalid ELF header size")
         val entry = header.getLong(24)
         if (entry and 3 != 0L) invalid("entry point is not instruction-aligned")
