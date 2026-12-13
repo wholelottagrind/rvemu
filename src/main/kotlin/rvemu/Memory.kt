@@ -1,6 +1,6 @@
 package rvemu
 
-class Memory {
+class Memory(private val enforcePermissions: Boolean = true) {
     private class Page(var permissions: Int, var bytes: ByteArray? = null)
     private val pages = HashMap<Long, Page>()
 
@@ -105,7 +105,7 @@ class Memory {
     private fun checkedPage(address: Long, permission: Int): Page {
         val page = pages[address ushr 12]
             ?: throw EmulationException("unmapped memory at 0x${address.toULong().toString(16)}")
-        if (page.permissions and permission != permission) {
+        if (enforcePermissions && page.permissions and permission != permission) {
             throw EmulationException("memory permission denied at 0x${address.toULong().toString(16)}")
         }
         return page

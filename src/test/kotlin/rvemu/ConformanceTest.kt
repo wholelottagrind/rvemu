@@ -15,7 +15,7 @@ class ConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("riscvTests")
     fun `official riscv-tests pass`(elf: File) {
-        val result = runElf(elf.readBytes())
+        val result = runElf(elf.readBytes(), bareMetal = true)
         assertEquals(0, result.exitCode, "failed check #${result.exitCode shr 1}")
     }
 

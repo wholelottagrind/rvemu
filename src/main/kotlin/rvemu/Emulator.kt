@@ -32,9 +32,10 @@ fun executeElf(
     maxSteps: Long = 50_000_000,
     trace: ((TraceEntry) -> Unit)? = null,
     beforeStep: ((Cpu, Long) -> Unit)? = null,
+    bareMetal: Boolean = false,
 ): RunResult {
     require(maxSteps > 0) { "instruction limit must be positive" }
-    val memory = Memory()
+    val memory = Memory(enforcePermissions = !bareMetal)
     val image = ElfLoader.load(elf, memory, args)
     LinuxSyscalls(memory, image.programBreak, stdin, stdout, stderr).use { syscalls ->
         val cpu = Cpu(memory, image.entry, syscalls::handle)
@@ -69,9 +70,10 @@ fun runElf(
     maxSteps: Long = 50_000_000,
     args: List<String> = listOf("program"),
     trace: ((TraceEntry) -> Unit)? = null,
+    bareMetal: Boolean = false,
 ): RunResult {
     val stdout = ByteArrayOutputStream()
     val stderr = ByteArrayOutputStream()
-    val result = executeElf(elf, args, ByteArrayInputStream(stdin), stdout, stderr, maxSteps, trace)
+    val result = executeElf(elf, args, ByteArrayInputStream(stdin), stdout, stderr, maxSteps, trace, bareMetal = bareMetal)
     return RunResult(result.exitCode, result.steps, stdout.toByteArray(), stderr.toByteArray())
 }

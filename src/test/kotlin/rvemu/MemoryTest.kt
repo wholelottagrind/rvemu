@@ -7,6 +7,15 @@ import kotlin.test.assertFailsWith
 
 class MemoryTest {
     @Test
+    fun `bare metal allows self modifying code`() {
+        val memory = Memory(enforcePermissions = false)
+        memory.map(0x1000, 4096, readable = true, writable = false, executable = false)
+        memory.write32(0x1000, 0x00100093)
+        assertEquals(0x00100093, memory.fetch32(0x1000))
+        assertFailsWith<EmulationException> { memory.fetch32(0x2000) }
+    }
+
+    @Test
     fun `unaligned access across pages`() {
         val memory = Memory()
         memory.map(0x1000, 8192)

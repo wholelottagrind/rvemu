@@ -10,6 +10,7 @@ private val usage = """
       --trace                 print executed instructions and register changes to stderr
       --trace-file <path>     write the instruction trace to a file
       --compare-qemu <path>   compare pre-instruction registers with a QEMU CPU log
+      --bare-metal            ignore page permissions for physical-memory ISA tests
       --max-steps <number>    instruction limit (default: 50000000)
       --help                  show this help
       --version               print version
@@ -23,6 +24,7 @@ internal data class Options(
     val traceFile: String?,
     val qemuTrace: String?,
     val maxSteps: Long,
+    val bareMetal: Boolean,
 )
 
 internal fun parseOptions(args: Array<String>): Options {
@@ -30,6 +32,7 @@ internal fun parseOptions(args: Array<String>): Options {
     var traceFile: String? = null
     var qemuTrace: String? = null
     var maxSteps = 50_000_000L
+    var bareMetal = false
     var index = 0
     fun value(option: String): String {
         index++
@@ -38,6 +41,7 @@ internal fun parseOptions(args: Array<String>): Options {
     while (index < args.size) {
         when (val arg = args[index]) {
             "--trace" -> trace = true
+            "--bare-metal" -> bareMetal = true
             "--trace-file" -> { traceFile = value(arg); trace = true }
             "--compare-qemu" -> qemuTrace = value(arg)
             "--max-steps" -> {
@@ -53,7 +57,7 @@ internal fun parseOptions(args: Array<String>): Options {
         index++
     }
     val program = args.getOrNull(index) ?: throw IllegalArgumentException("missing program.elf")
-    return Options(program, args.drop(index), trace, traceFile, qemuTrace, maxSteps)
+    return Options(program, args.drop(index), trace, traceFile, qemuTrace, maxSteps, bareMetal)
 }
 
 fun main(args: Array<String>) {
@@ -77,7 +81,7 @@ fun main(args: Array<String>) {
                 { entry -> if (writer != null) writer.println(entry.format()) else System.err.println(entry.format()) }
             } else null
             val result = executeElf(elf, options.arguments, System.`in`, System.out, System.err, options.maxSteps,
-                trace, comparator?.let { { cpu, step -> it.compare(cpu, step) } })
+                trace, comparator?.let { { cpu, step -> it.compare(cpu, step) } }, options.bareMetal)
             comparator?.finish()
             if (comparator != null) System.err.println("QEMU trace matched: ${comparator.comparedSteps} instructions")
             if (writer?.checkError() == true) throw IOException("cannot write instruction trace")
