@@ -22,6 +22,15 @@ class Memory(private val enforcePermissions: Boolean = true) {
 
     fun checkRange(address: Long, size: Long, write: Boolean = false) = validate(address, size, if (write) WRITE else READ)
 
+    fun unmap(address: Long, size: Long) {
+        checkAddressRange(address, size)
+        if (address and 4095 != 0L || size and 4095 != 0L) throw EmulationException("unmap requires complete pages")
+        if (size == 0L) return
+        val first = address ushr 12
+        val last = (address + size - 1) ushr 12
+        pages.keys.removeIf { it >= first && it <= last }
+    }
+
     fun read8(address: Long): Int = byteAt(address, READ)
     fun read16(address: Long): Int = readValue(address, 2, READ).toInt()
     fun read32(address: Long): Int = readValue(address, 4, READ).toInt()

@@ -26,7 +26,7 @@ class LinuxSyscalls(
     private val files = mutableMapOf<Int, OpenFile>()
     private val minimumBreak = initialBreak
     private var currentBreak = initialBreak
-    private var mappedBreak = alignPage(initialBreak)
+    private var mappedBreak = if (initialBreak <= Long.MAX_VALUE - 4095) alignPage(initialBreak) else initialBreak
 
     fun handle(cpu: Cpu) {
         val r = cpu.registers
@@ -138,16 +138,19 @@ class LinuxSyscalls(
 
     private fun brk(address: Long): Long {
         if (address == 0L) return currentBreak
-        if (address < minimumBreak || address > minimumBreak + MAX_HEAP) return currentBreak
+        if (address < minimumBreak || address < 0 || address - minimumBreak > MAX_HEAP || address > Long.MAX_VALUE - 4095) return currentBreak
         val end = alignPage(address)
         if (end > mappedBreak) {
+            if (mappedBreak < ElfLoader.STACK_TOP && end > ElfLoader.STACK_TOP - ElfLoader.STACK_SIZE) return currentBreak
             try {
                 memory.map(mappedBreak, end - mappedBreak, readable = true, writable = true, executable = false)
             } catch (_: EmulationException) {
                 return currentBreak
             }
-            mappedBreak = end
+        } else if (end < mappedBreak) {
+            memory.unmap(end, mappedBreak - end)
         }
+        mappedBreak = end
         currentBreak = address
         return currentBreak
     }

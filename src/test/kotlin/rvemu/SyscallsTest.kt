@@ -6,13 +6,14 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class SyscallsTest {
-    private class Fixture(input: String = "") : AutoCloseable {
+    private class Fixture(input: String = "", initialBreak: Long = 0x10000) : AutoCloseable {
         val memory = Memory().apply { map(0x1000, 0x3000) }
         val output = ByteArrayOutputStream()
         val error = ByteArrayOutputStream()
-        val calls = LinuxSyscalls(memory, 0x10000, ByteArrayInputStream(input.toByteArray()), output, error)
+        val calls = LinuxSyscalls(memory, initialBreak, ByteArrayInputStream(input.toByteArray()), output, error)
         val cpu = Cpu(memory, 0) { calls.handle(it) }
 
         fun call(number: Long, vararg args: Long): Long {
@@ -70,6 +71,36 @@ class SyscallsTest {
         assertEquals(0L, f.memory.read64(0x14000))
         assertEquals(0x15000L, f.call(214, 0xffff))
         assertEquals(0x15000L, f.call(214, Long.MAX_VALUE))
+    }
+
+    @Test
+    fun `brk shrink`() = Fixture().use { f ->
+        assertEquals(0x14000L, f.call(214, 0x14000))
+        f.memory.write32(0x10000, 11)
+        f.memory.write32(0x11000, 22)
+        f.memory.write32(0x12000, 33)
+        assertEquals(0x11001L, f.call(214, 0x11001))
+        assertEquals(11, f.memory.read32(0x10000))
+        assertEquals(22, f.memory.read32(0x11000))
+        assertFailsWith<EmulationException> { f.memory.read32(0x12000) }
+        assertEquals(0x14000L, f.call(214, 0x14000))
+        assertEquals(0, f.memory.read32(0x12000))
+        assertEquals(22, f.memory.read32(0x11000))
+    }
+
+    @Test
+    fun `brk limits`() {
+        val bottom = ElfLoader.STACK_TOP - ElfLoader.STACK_SIZE
+        Fixture(initialBreak = bottom - 4096).use { f ->
+            assertEquals(bottom - 4096, f.call(214, bottom + 1))
+            assertEquals(bottom, f.call(214, bottom))
+        }
+        val high = Long.MAX_VALUE - 8191
+        Fixture(initialBreak = high).use { f ->
+            assertEquals(high, f.call(214, Long.MAX_VALUE))
+            assertEquals(high + 4096, f.call(214, high + 4096))
+            assertEquals(high + 4096, f.call(214, -1))
+        }
     }
 
     @Test

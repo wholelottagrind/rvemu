@@ -64,4 +64,18 @@ class MemoryTest {
         assertEquals(255, memory.read8(-1))
         assertFailsWith<EmulationException> { memory.read16(-1) }
     }
+
+    @Test
+    fun `unmap then remap gives zeros`() {
+        val memory = Memory()
+        memory.map(0x1000, 0x3000)
+        memory.write32(0x1000, 11)
+        memory.write32(0x2000, 22)
+        memory.unmap(0x2000, 0x1000)
+        assertEquals(11, memory.read32(0x1000))
+        assertFailsWith<EmulationException> { memory.read8(0x2000) }
+        assertFailsWith<EmulationException> { memory.unmap(0x1001, 0x1000) }
+        memory.map(0x2000, 0x1000)
+        assertEquals(0, memory.read32(0x2000))
+    }
 }
