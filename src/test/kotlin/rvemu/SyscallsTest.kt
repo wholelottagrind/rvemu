@@ -105,6 +105,22 @@ class SyscallsTest {
     }
 
     @Test
+    fun `append`() = Fixture().use { f ->
+        val path = Files.createTempFile("rvemu-append-", ".txt")
+        try {
+            Files.writeString(path, "first")
+            val address = f.string(path.toString())
+            val fd = f.call(56, -100, address, 1025, 0)
+            f.memory.writeBytes(0x2000, " second".toByteArray())
+            assertEquals(7L, f.call(64, fd, 0x2000, 7))
+            assertEquals(0L, f.call(57, fd))
+            assertEquals("first second", Files.readString(path))
+        } finally {
+            Files.deleteIfExists(path)
+        }
+    }
+
+    @Test
     fun `exit keeps low 8 bits`() {
         Fixture().use { f -> f.call(94, 263); assertEquals(7, f.calls.exitCode) }
         Fixture().use { f -> f.call(93, -1); assertEquals(255, f.calls.exitCode) }
