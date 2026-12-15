@@ -42,7 +42,7 @@ class QemuTraceTest {
         reference[2] = 0x800000
         reference[8] = reference[2] - 16
         val cpu = Cpu(Memory(), 0x1000) {}
-        cpu.registers[2] = 0x900000
+        cpu.registers[2] = ElfLoader.STACK_TOP - 256
         cpu.registers[8] = cpu.registers[2] - 16
         QemuComparator(QemuTraceReader((frame(registers = reference) + frame(0x1004, reference)).reader())).use {
             it.compare(cpu, 0)
@@ -50,6 +50,19 @@ class QemuTraceTest {
             cpu.registers[10] = 99
             val error = assertFailsWith<EmulationException> { it.compare(cpu, 1) }
             assertTrue(error.message!!.contains("step 1: x10"))
+        }
+    }
+
+    @Test
+    fun `values above stack are not relocated`() {
+        val reference = LongArray(32)
+        reference[2] = 0x800000
+        reference[5] = reference[2] + 0x80000
+        val cpu = Cpu(Memory(), 0x1000) {}
+        cpu.registers[2] = ElfLoader.STACK_TOP - 256
+        cpu.registers[5] = cpu.registers[2] + 0x80000
+        QemuComparator(QemuTraceReader(frame(registers = reference).reader())).use {
+            assertTrue(assertFailsWith<EmulationException> { it.compare(cpu, 0) }.message!!.contains("x5"))
         }
     }
 

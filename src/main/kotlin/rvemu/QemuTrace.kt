@@ -1,6 +1,5 @@
 package rvemu
 
-import java.io.BufferedReader
 import java.io.Reader
 
 data class RegisterState(val pc: Long, val registers: LongArray)
@@ -59,8 +58,8 @@ class QemuComparator(private val reference: QemuTraceReader) : AutoCloseable {
             val expectedValue = expected.registers[index]
             val expectedOffset = expectedValue - referenceSp
             val actualOffset = actual - guestSp
-            val isStackPointer = expectedOffset in -ElfLoader.STACK_SIZE..ElfLoader.STACK_SIZE &&
-                actualOffset in -ElfLoader.STACK_SIZE..ElfLoader.STACK_SIZE
+            val isStackPointer = actual >= ElfLoader.STACK_TOP - ElfLoader.STACK_SIZE &&
+                actual < ElfLoader.STACK_TOP && expectedOffset == actualOffset
             if (actual != expectedValue && !(isStackPointer && actualOffset == expectedOffset)) {
                 mismatch(step, "x$index at pc=0x${cpu.pc.toULong().toString(16)}", expectedValue, actual)
             }
