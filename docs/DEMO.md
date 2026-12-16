@@ -16,11 +16,8 @@ build/install/rvemu/bin/rvemu --trace-file build/hello.trace testdata/programs/h
 head -12 build/hello.trace
 
 # сравнение с QEMU, в конце печатается QEMU trace matched: ... instructions
-mkdir -p build
-docker run --rm -v "$PWD":/work rvemu-toolchain \
-  qemu-riscv64 -one-insn-per-tb -d cpu,nochain -D /work/build/qemu.log \
-  testdata/programs/hello.elf
-build/install/rvemu/bin/rvemu --compare-qemu build/qemu.log testdata/programs/hello.elf
+./toolchain/trace.sh build/hello.qemu.trace testdata/programs/hello.elf
+build/install/rvemu/bin/rvemu --compare-qemu build/hello.qemu.trace testdata/programs/hello.elf
 
 # лимит инструкций: код 1 и адрес, на котором программа остановлена
 build/install/rvemu/bin/rvemu --max-steps 3 testdata/programs/hello.elf
