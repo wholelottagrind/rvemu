@@ -5,7 +5,7 @@
 
 ## Сборка и запуск
 
-Нужен JDK 17 или новее, Gradle Wrapper скачивает JDK 21 для сборки.
+Нужен JDK 21 или новее, остальное скачивает Gradle Wrapper.
 
 ```sh
 ./gradlew test installDist
