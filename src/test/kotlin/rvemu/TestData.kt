@@ -15,4 +15,7 @@ object TestData {
     fun expectedStdout(elf: File): ByteArray = File(elf.parentFile, elf.nameWithoutExtension + ".stdout").readBytes()
 
     fun expectedExit(elf: File): Int = File(elf.parentFile, elf.nameWithoutExtension + ".exit").readText().trim().toInt()
+
+    fun stdin(elf: File): ByteArray = File(elf.parentFile, elf.nameWithoutExtension + ".stdin")
+        .takeIf { it.isFile }?.readBytes() ?: ByteArray(0)
 }

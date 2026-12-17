@@ -9,5 +9,5 @@ fi
 trace=$1
 shift
 mkdir -p "$(dirname "$trace")"
-docker run --rm -v "$PWD":/work rvemu-toolchain \
+docker run --rm -i -v "$PWD":/work rvemu-toolchain \
     qemu-riscv64 -one-insn-per-tb -d cpu,nochain -D "/work/$trace" "$@"

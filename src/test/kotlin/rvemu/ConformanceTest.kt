@@ -22,7 +22,7 @@ class ConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("programs")
     fun `programs match qemu`(elf: File) {
-        val result = runElf(elf.readBytes())
+        val result = runElf(elf.readBytes(), stdin = TestData.stdin(elf))
         assertContentEquals(TestData.expectedStdout(elf), result.stdout, "stdout differs from qemu")
         assertEquals(TestData.expectedExit(elf), result.exitCode, "exit code differs from qemu")
     }

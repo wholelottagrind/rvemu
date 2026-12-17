@@ -56,10 +56,20 @@ for src in "$root"/testprogs/*.c; do
     $CC $CFLAGS -o "$elf" \
         "$root/testprogs/libc/crt0.S" "$root/testprogs/libc/minilibc.c" "$src"
     check_no_compressed "$elf"
+    input=/dev/null
+    if [ -f "$root/testprogs/$name.stdin" ]; then
+        cp "$root/testprogs/$name.stdin" "$out/programs/$name.stdin"
+        input="$out/programs/$name.stdin"
+    fi
     set +e
-    qemu-riscv64 "$elf" > "$out/programs/$name.stdout"
-    echo $? > "$out/programs/$name.exit"
+    qemu-riscv64 "$elf" < "$input" > "$out/programs/$name.stdout"
+    status=$?
     set -e
+    if [ "$status" -ge 128 ]; then
+        echo "error: qemu failed for $name with status $status" >&2
+        exit 1
+    fi
+    printf '%s\n' "$status" > "$out/programs/$name.exit"
 done
 
 echo "riscv-tests: $(ls "$out/riscv-tests" | grep -c '\.elf$') ELF files"
