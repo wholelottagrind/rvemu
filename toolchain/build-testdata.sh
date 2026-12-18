@@ -39,7 +39,7 @@ for suite in $SUITES; do
         | sed "s/^${suite}_sc_tests = //; s/\\\\//g" | tr -s ' \t\n' ' ')
     for name in $names; do
         target="$suite-p-$name"
-        make -s -C "$work/riscv-tests/isa" RISCV_PREFIX=riscv64-linux-gnu- "$target"
+        make -B -s -C "$work/riscv-tests/isa" RISCV_PREFIX=riscv64-linux-gnu- "$target"
         cp "$work/riscv-tests/isa/$target" "$out/riscv-tests/$target.elf"
         check_no_compressed "$out/riscv-tests/$target.elf"
     done
