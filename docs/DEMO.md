@@ -11,6 +11,13 @@
 cat testprogs/fib.c
 build/install/rvemu/bin/rvemu testdata/programs/fib.elf; echo $?
 
+# сортировка, heap, аргументы, stdin и ошибки syscall (код завершения 7)
+build/install/rvemu/bin/rvemu testdata/programs/sort.elf
+build/install/rvemu/bin/rvemu testdata/programs/heap.elf
+build/install/rvemu/bin/rvemu testdata/programs/arguments.elf hello world
+printf 'hello from stdin\n' | build/install/rvemu/bin/rvemu testdata/programs/echo.elf
+build/install/rvemu/bin/rvemu testdata/programs/syscall_errors.elf; echo $?
+
 # трасса: auipc и addi выставляют gp, потом crt0 читает argc со стека и вызывает main
 build/install/rvemu/bin/rvemu --trace-file build/hello.trace testdata/programs/hello.elf
 head -12 build/hello.trace
