@@ -58,9 +58,8 @@ class QemuComparator(private val reference: QemuTraceReader) : AutoCloseable {
             val expectedValue = expected.registers[index]
             val expectedOffset = expectedValue - referenceSp
             val actualOffset = actual - guestSp
-            val isStackPointer = actual >= ElfLoader.STACK_TOP - ElfLoader.STACK_SIZE &&
-                actual < ElfLoader.STACK_TOP && expectedOffset == actualOffset
-            if (actual != expectedValue && !(isStackPointer && actualOffset == expectedOffset)) {
+            val inStack = actual >= ElfLoader.STACK_TOP - ElfLoader.STACK_SIZE && actual < ElfLoader.STACK_TOP
+            if (actual != expectedValue && !(inStack && actualOffset == expectedOffset)) {
                 mismatch(step, "x$index at pc=0x${cpu.pc.toULong().toString(16)}", expectedValue, actual)
             }
         }
