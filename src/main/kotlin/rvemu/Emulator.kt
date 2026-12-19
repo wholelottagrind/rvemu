@@ -7,7 +7,7 @@ import java.io.OutputStream
 
 class RunResult(val exitCode: Int, val steps: Long, val stdout: ByteArray = byteArrayOf(), val stderr: ByteArray = byteArrayOf())
 
-/** The register snapshot is the state before this instruction executes. */
+/** One trace line: registers before and after the instruction. */
 data class TraceEntry(
     val step: Long,
     val pc: Long,
