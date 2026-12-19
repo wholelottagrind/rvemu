@@ -53,7 +53,7 @@ object ElfLoader {
                 segments += Segment(offset.toInt(), address, fileSize.toInt(), memorySize, flags)
             }
         }
-        if (highest > Long.MAX_VALUE - 4095) invalid("program break overflow")
+        if (highest > Long.MAX_VALUE - Memory.PAGE_MASK) invalid("program break overflow")
         for (segment in segments) {
             memory.map(segment.address, segment.memorySize, segment.flags and 4 != 0, segment.flags and 2 != 0, segment.flags and 1 != 0)
             memory.initializeBytes(segment.address, elf.copyOfRange(segment.offset, segment.offset + segment.fileSize))
@@ -62,7 +62,7 @@ object ElfLoader {
         memory.map(STACK_TOP - STACK_SIZE, STACK_SIZE, readable = true, writable = true, executable = false)
         memory.zero(STACK_TOP - STACK_SIZE, STACK_SIZE)
         val sp = buildStack(memory, args)
-        return LoadedElf(entry, sp, (highest + 4095) and -4096L)
+        return LoadedElf(entry, sp, (highest + Memory.PAGE_MASK) and Memory.PAGE_MASK.inv())
     }
 
     private fun buildStack(memory: Memory, args: List<String>): Long {

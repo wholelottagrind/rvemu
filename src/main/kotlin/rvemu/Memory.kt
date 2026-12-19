@@ -8,8 +8,8 @@ class Memory(private val enforcePermissions: Boolean = true) {
         checkAddressRange(address, size)
         if (size == 0L) return
         if (size > MAX_MAPPING) throw EmulationException("memory mapping exceeds 256 MiB")
-        val first = address ushr 12
-        val last = (address + size - 1) ushr 12
+        val first = address ushr PAGE_SHIFT
+        val last = (address + size - 1) ushr PAGE_SHIFT
         var missing = 0L
         for (key in first..last) if (key !in pages) missing++
         if (pages.size + missing > MAX_PAGES) throw EmulationException("guest memory limit exceeded")
@@ -24,10 +24,10 @@ class Memory(private val enforcePermissions: Boolean = true) {
 
     fun unmap(address: Long, size: Long) {
         checkAddressRange(address, size)
-        if (address and 4095 != 0L || size and 4095 != 0L) throw EmulationException("unmap requires complete pages")
+        if (address and PAGE_MASK != 0L || size and PAGE_MASK != 0L) throw EmulationException("unmap requires complete pages")
         if (size == 0L) return
-        val first = address ushr 12
-        val last = (address + size - 1) ushr 12
+        val first = address ushr PAGE_SHIFT
+        val last = (address + size - 1) ushr PAGE_SHIFT
         pages.keys.removeIf { it >= first && it <= last }
     }
 
@@ -61,9 +61,9 @@ class Memory(private val enforcePermissions: Boolean = true) {
         var offset = 0L
         while (offset < size) {
             val at = address + offset
-            val within = (at and 4095).toInt()
+            val within = (at and PAGE_MASK).toInt()
             val length = minOf(PAGE_SIZE - within.toLong(), size - offset).toInt()
-            pages.getValue(at ushr 12).bytes?.fill(0, within, within + length)
+            pages.getValue(at ushr PAGE_SHIFT).bytes?.fill(0, within, within + length)
             offset += length
         }
     }
@@ -72,9 +72,9 @@ class Memory(private val enforcePermissions: Boolean = true) {
         var offset = 0
         while (offset < bytes.size) {
             val at = address + offset
-            val page = pages.getValue(at ushr 12)
+            val page = pages.getValue(at ushr PAGE_SHIFT)
             val data = page.bytes ?: ByteArray(PAGE_SIZE).also { page.bytes = it }
-            val within = (at and 4095).toInt()
+            val within = (at and PAGE_MASK).toInt()
             val length = minOf(PAGE_SIZE - within, bytes.size - offset)
             bytes.copyInto(data, within, offset, offset + length)
             offset += length
@@ -92,27 +92,27 @@ class Memory(private val enforcePermissions: Boolean = true) {
         validate(address, size.toLong(), WRITE)
         for (i in 0 until size) {
             val at = address + i
-            val page = pages.getValue(at ushr 12)
+            val page = pages.getValue(at ushr PAGE_SHIFT)
             val data = page.bytes ?: ByteArray(PAGE_SIZE).also { page.bytes = it }
-            data[(at and 4095).toInt()] = (value ushr (8 * i)).toByte()
+            data[(at and PAGE_MASK).toInt()] = (value ushr (8 * i)).toByte()
         }
     }
 
     private fun byteAt(address: Long, permission: Int): Int {
         val page = checkedPage(address, permission)
-        return page.bytes?.get((address and 4095).toInt())?.toInt()?.and(255) ?: 0
+        return page.bytes?.get((address and PAGE_MASK).toInt())?.toInt()?.and(255) ?: 0
     }
 
     private fun validate(address: Long, size: Long, permission: Int) {
         checkAddressRange(address, size)
         if (size == 0L) return
-        val first = address ushr 12
-        val last = (address + size - 1) ushr 12
-        for (key in first..last) checkedPage(key shl 12, permission)
+        val first = address ushr PAGE_SHIFT
+        val last = (address + size - 1) ushr PAGE_SHIFT
+        for (key in first..last) checkedPage(key shl PAGE_SHIFT, permission)
     }
 
     private fun checkedPage(address: Long, permission: Int): Page {
-        val page = pages[address ushr 12]
+        val page = pages[address ushr PAGE_SHIFT]
             ?: throw EmulationException("unmapped memory at 0x${address.toULong().toString(16)}")
         if (enforcePermissions && page.permissions and permission != permission) {
             throw EmulationException("memory permission denied at 0x${address.toULong().toString(16)}")
@@ -128,6 +128,8 @@ class Memory(private val enforcePermissions: Boolean = true) {
 
     companion object {
         const val PAGE_SIZE = 4096
+        const val PAGE_SHIFT = 12
+        const val PAGE_MASK = PAGE_SIZE - 1L
         private const val READ = 1
         private const val WRITE = 2
         private const val EXECUTE = 4
