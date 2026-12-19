@@ -175,7 +175,7 @@ class Cpu(val memory: Memory, var pc: Long, val ecall: (Cpu) -> Unit) {
                     val name = when (instruction) {
                         0x00000073 -> { ecall(this); "ecall" }
                         0x00100073 -> throw EmulationException("breakpoint at ${hex(address)}")
-                        0x30200073 -> { next = target(csrs[0x341]); "mret" }
+                        0x30200073 -> { next = target(csrs[MEPC]); "mret" }
                         else -> illegal()
                     }
                     if (disassemble) text = name
@@ -205,4 +205,8 @@ class Cpu(val memory: Memory, var pc: Long, val ecall: (Cpu) -> Unit) {
     private fun signExtend(value: Int, bits: Int): Long = ((value shl (32 - bits)) shr (32 - bits)).toLong()
     private fun bit(value: Boolean): Long = if (value) 1 else 0
     private fun hex(value: Long): String = "0x${value.toULong().toString(16)}"
+
+    companion object {
+        private const val MEPC = 0x341
+    }
 }
