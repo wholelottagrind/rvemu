@@ -26,6 +26,8 @@ application {
 
 tasks.test {
     useJUnitPlatform()
+    inputs.dir("testdata")
+    inputs.dir("testprogs")
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
