@@ -38,6 +38,8 @@ Docker для тестов не нужен: готовые ELF и эталоны
 
 Скрипт собирает образ `rvemu-toolchain`, компилирует riscv-tests и программы,
 прогоняет их в QEMU и заменяет `testdata/`.
+В `testdata/traces/` сохраняются пошаговые логи QEMU для `hello` и `arithmetic`,
+по ним `QemuConformanceTest` проверяет сравнение трасс без Docker.
 
 ## Сравнение с QEMU по шагам
 
