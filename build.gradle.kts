@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "rvemu"
-version = "0.1.0-SNAPSHOT"
+version = "1.0.0"
 
 repositories {
     mavenCentral()
@@ -26,8 +26,21 @@ application {
 
 tasks.test {
     useJUnitPlatform()
+    inputs.dir("testdata")
+    inputs.dir("testprogs")
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
+distributions {
+    main {
+        contents {
+            from("README.md", "SPEC.md")
+            from("docs") { into("docs") }
+            from("testdata") { into("testdata") }
+            from("testprogs") { into("testprogs") }
+        }
     }
 }

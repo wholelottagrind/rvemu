@@ -20,7 +20,13 @@ class TestDataTest {
     fun `programs have reference output`() {
         val programs = TestData.programs()
         assertTrue(programs.isNotEmpty(), "run toolchain/build.sh to build testdata")
+        val sources = File("testprogs").listFiles { file -> file.extension == "c" }!!.map { it.nameWithoutExtension }.sorted()
+        assertEquals(sources, programs.map { it.nameWithoutExtension }, "rebuild testdata for every C program")
         programs.forEach { TestData.expectedStdout(it); TestData.expectedExit(it) }
+        programs.forEach { elf ->
+            val input = File("testprogs", elf.nameWithoutExtension + ".stdin")
+            if (input.isFile) assertTrue(input.readBytes().contentEquals(TestData.stdin(elf)), "${elf.name}: stdin fixture differs")
+        }
     }
 
     @Test

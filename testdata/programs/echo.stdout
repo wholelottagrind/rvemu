@@ -1,0 +1,4 @@
+RISC-V input and output use the same bytes on both machines.
+This fixture is longer than a single 257-byte guest buffer, so the program must perform several read and write calls, preserve newlines, and stop cleanly when read reports end of file.
+0123456789 abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ
+The final line also ends with a newline.

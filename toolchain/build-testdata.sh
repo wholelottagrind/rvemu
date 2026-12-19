@@ -9,6 +9,7 @@ SUITES="rv64ui rv64um"
 
 CC=riscv64-linux-gnu-gcc
 OBJDUMP=riscv64-linux-gnu-objdump
+STRIP=riscv64-linux-gnu-strip
 CFLAGS="-march=rv64im -mabi=lp64 -O1 -static -nostdlib -nostartfiles -ffreestanding -fno-builtin -fno-pic -fno-stack-protector"
 
 root=/work
@@ -39,8 +40,9 @@ for suite in $SUITES; do
         | sed "s/^${suite}_sc_tests = //; s/\\\\//g" | tr -s ' \t\n' ' ')
     for name in $names; do
         target="$suite-p-$name"
-        make -s -C "$work/riscv-tests/isa" RISCV_PREFIX=riscv64-linux-gnu- "$target"
+        make -B -s -C "$work/riscv-tests/isa" RISCV_PREFIX=riscv64-linux-gnu- "$target"
         cp "$work/riscv-tests/isa/$target" "$out/riscv-tests/$target.elf"
+        $STRIP --strip-debug "$out/riscv-tests/$target.elf"
         check_no_compressed "$out/riscv-tests/$target.elf"
     done
 done
@@ -55,12 +57,38 @@ for src in "$root"/testprogs/*.c; do
     elf="$out/programs/$name.elf"
     $CC $CFLAGS -o "$elf" \
         "$root/testprogs/libc/crt0.S" "$root/testprogs/libc/minilibc.c" "$src"
+    # The assembler otherwise retains a random temporary object name as a FILE symbol.
+    $STRIP --strip-debug "$elf"
     check_no_compressed "$elf"
+    input=/dev/null
+    if [ -f "$root/testprogs/$name.stdin" ]; then
+        cp "$root/testprogs/$name.stdin" "$out/programs/$name.stdin"
+        input="$out/programs/$name.stdin"
+    fi
     set +e
-    qemu-riscv64 "$elf" > "$out/programs/$name.stdout"
-    echo $? > "$out/programs/$name.exit"
+    qemu-riscv64 "$elf" < "$input" > "$out/programs/$name.stdout"
+    status=$?
     set -e
+    if [ "$status" -ge 128 ]; then
+        echo "error: qemu failed for $name with status $status" >&2
+        exit 1
+    fi
+    printf '%s\n' "$status" > "$out/programs/$name.exit"
 done
+
+# --- instruction-by-instruction reference states ------------------------
+rm -rf "$out/traces"
+mkdir -p "$out/traces"
+for name in hello arithmetic; do
+    qemu-riscv64 -one-insn-per-tb -d cpu,nochain \
+        -D "$out/traces/$name.qemu.trace" "$out/programs/$name.elf" > /dev/null
+done
+
+{
+    "$CC" --version | head -n 1
+    qemu-riscv64 --version | head -n 1
+} > "$out/TOOLCHAIN"
 
 echo "riscv-tests: $(ls "$out/riscv-tests" | grep -c '\.elf$') ELF files"
 echo "programs:    $(ls "$out/programs" | grep -c '\.elf$') ELF files with qemu reference output"
+echo "cpu traces:  $(ls "$out/traces" | grep -c '\.trace$') QEMU single-step traces"
